@@ -24,7 +24,21 @@ foreach(shim
     list(GET shim_parts 0 shim_link)
     list(GET shim_parts 1 shim_target)
     if (NOT EXISTS ${WEBRTC_SHIMS}/${shim_link})
-        file(CREATE_LINK ${CMAKE_HOME_DIRECTORY}/${shim_target} ${WEBRTC_SHIMS}/${shim_link} SYMBOLIC)
+        if (CMAKE_HOST_WIN32)
+            # DealsGram: Windows without Developer Mode cannot create symlinks. Never use junctions: Gradle's cleanup of
+            # .cxx follows them and deletes the sources. Copies break #pragma once (headers seen twice), so hard-link
+            # every file: same file for the compiler, and deleting a hard link never touches the original.
+            set(shim_src ${CMAKE_HOME_DIRECTORY}/${shim_target})
+            file(GLOB_RECURSE shim_files RELATIVE ${shim_src} ${shim_src}/*)
+            list(FILTER shim_files EXCLUDE REGEX "(^|/)\\.git$")
+            foreach(shim_file ${shim_files})
+                get_filename_component(shim_dir ${WEBRTC_SHIMS}/${shim_link}/${shim_file} DIRECTORY)
+                file(MAKE_DIRECTORY ${shim_dir})
+                file(CREATE_LINK ${shim_src}/${shim_file} ${WEBRTC_SHIMS}/${shim_link}/${shim_file})
+            endforeach()
+        else()
+            file(CREATE_LINK ${CMAKE_HOME_DIRECTORY}/${shim_target} ${WEBRTC_SHIMS}/${shim_link} SYMBOLIC)
+        endif()
     endif()
 endforeach()
 
@@ -122,7 +136,13 @@ add_library(sframe STATIC
         third_party/sframe/src/sframe.cpp)
 set_target_properties(sframe PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
 target_compile_definitions(sframe PRIVATE BORINGSSL)
-target_include_directories(sframe PUBLIC ${CMAKE_BINARY_DIR}/sframe_generated third_party/sframe/include)
+if (CMAKE_HOST_WIN32)
+    # DealsGram: clang on Windows tells files apart by path, so the hard-linked shim and the original header would be
+    # two files for #pragma once: on Windows everything reads sframe's headers through the shim.
+    target_include_directories(sframe PUBLIC ${CMAKE_BINARY_DIR}/sframe_generated ${WEBRTC_SHIMS}/sframe/src/include)
+else()
+    target_include_directories(sframe PUBLIC ${CMAKE_BINARY_DIR}/sframe_generated third_party/sframe/include)
+endif()
 target_include_directories(sframe PRIVATE third_party/boringssl/include)
 
 #tgcalls_tp

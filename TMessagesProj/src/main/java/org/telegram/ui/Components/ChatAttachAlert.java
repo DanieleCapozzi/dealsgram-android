@@ -2706,6 +2706,9 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
                         showLayout(restrictedLayout = new ChatAttachRestrictedLayout(1, this, getContext(), resourcesProvider));
                     }
                     showLayout(photoLayout);
+                } else if (num == org.telegram.dealsgram.AutoDealsImageSheet.ATTACH_TAB) {
+                    dismiss();
+                    org.telegram.dealsgram.AutoDealsImageSheet.open(baseFragment);
                 } else if (num == LAYOUT_TYPE_MONEY) {
                     if (gramLayout == null && baseFragment instanceof ChatActivity) {
                         final TLRPC.User recipient = ((ChatActivity) baseFragment).getCurrentUser();
@@ -8324,6 +8327,8 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
 
         private Context mContext;
         private int galleryButton;
+        /** DealsGram: "Immagine AI" (org.telegram.dealsgram.AutoDealsImageSheet). */
+        private int aiImageButton;
 
         private int attachBotsStartRow;
         private int attachBotsEndRow;
@@ -8364,6 +8369,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
                 return user != null ? org.telegram.messenger.ContactsController.formatName(user.first_name, user.last_name) : "";
             }
             if (position == galleryButton) return getString(R.string.ChatGallery);
+            if (position == aiImageButton) return org.telegram.dealsgram.DealsGramText.get("ImageTab");
             if (position == moneyButton) return getString(R.string.WalletAttachMoney);
             if (position == documentButton) return getString(R.string.ChatDocument);
             if (position == locationButton) return getString(R.string.ChatLocation);
@@ -8449,6 +8455,9 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
                         attachButton.setTextAndIcon(1, getString(R.string.ChatGallery), GlassTabView.TabAnimation.GALLERY);
                         attachButton.setTag(1);
                         err = !checkPhotoAndCameraPermission(mContext);
+                    } else if (position == aiImageButton) {
+                        attachButton.setTextAndIcon(org.telegram.dealsgram.AutoDealsImageSheet.ATTACH_TAB, org.telegram.dealsgram.DealsGramText.get("ImageTab"), GlassTabView.TabAnimation.DEALSGRAM_AI_IMAGE);
+                        attachButton.setTag(org.telegram.dealsgram.AutoDealsImageSheet.ATTACH_TAB);
                     } else if (position == moneyButton) {
                         attachButton.setTextAndIcon(LAYOUT_TYPE_MONEY, getString(R.string.WalletAttachMoney), GlassTabView.TabAnimation.GRAM);
                         attachButton.setTag(LAYOUT_TYPE_MONEY);
@@ -8546,6 +8555,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
         public void notifyDataSetChanged() {
             buttonsCount = 0;
             galleryButton = -1;
+            aiImageButton = -1;
             documentButton = -1;
             moneyButton = -1;
             musicButton = -1;
@@ -8609,6 +8619,9 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
                 TLRPC.Chat chat = baseFragment instanceof ChatActivity ? ((ChatActivity) baseFragment).getCurrentChat() : null;
                 final boolean paidUser = user != null && ((ChatActivity) baseFragment).getMessagesController().getSendPaidMessagesStars(user.id) > 0;
                 galleryButton = buttonsCount++;
+                if (photosEnabled && org.telegram.dealsgram.AutoDealsImageSheet.isAvailable(baseFragment)) {
+                    aiImageButton = buttonsCount++;
+                }
                 documentButton = buttonsCount++;
                 if (MessagesController.getInstance(currentAccount).config.walletAvailable.get() && ((ChatActivity) baseFragment).getChatMode() == ChatActivity.MODE_DEFAULT && isMoneyTabRecipient(user)) {
                     moneyButton = buttonsCount++;
